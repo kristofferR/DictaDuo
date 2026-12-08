@@ -287,6 +287,8 @@ struct DictationHUD: View {
         case .recording: "Listening"
         case .transcribing: controller.isUndoPending ? "Cancelled. Undo to paste" : "Processing"
         case .delivering: "Inserting"
+        // A start the server refused carries no error of its own.
+        case .failed where !controller.isServerReady: controller.serverStatusMessage
         case .success, .failed: result.hudLabel
         }
     }

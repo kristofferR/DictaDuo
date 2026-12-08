@@ -447,7 +447,7 @@ final class DictaDuoController: ObservableObject {
         } catch {
             guard endpoint == preferences.endpoint, !Task.isCancelled else { return }
             serverHealth = nil
-            serverStatusMessage = Self.connectionMessage(error)
+            serverStatusMessage = error is URLError ? Self.offlineStatus : error.localizedDescription
             // A durable local take keeps recording through a health blip. A
             // remote microphone lives on the server, so its own lease decides.
             if isCapturing { recordingFeedback.updateTransfer(connected: false) }
@@ -1021,9 +1021,12 @@ final class DictaDuoController: ObservableObject {
         }
     }
 
-    private static func connectionMessage(_ error: Error) -> String {
-        if error is URLError { return "Server offline · Recording unavailable" }
-        return error.localizedDescription
+    private static let offlineStatus = "Server offline · Recording unavailable"
+
+    /// What happened to a take. The live server status is shown separately, so
+    /// this never claims a server state that could go stale.
+    private static func failureMessage(_ error: Error) -> String {
+        error is URLError ? "Couldn't reach the server." : error.localizedDescription
     }
 
     func toggleTestRecording() {
@@ -1610,7 +1613,8 @@ final class DictaDuoController: ObservableObject {
         let isTest = trigger == .test
         let buttonSource = trigger.buttonTicket == nil ? nil : remoteButtonSource
         stopShortcutCheck()
-        guard isServerReady else { showError(serverStatusMessage); refreshServer(); onShowWindow?(); return false }
+        // The window's server status explains a refusal, so it stays out of the take's footer.
+        guard isServerReady else { showError(nil); refreshServer(); onShowWindow?(); return false }
         // Starting a new take settles an open undo window: the cancelled take is kept.
         closeUndoWindow()
         hudTask?.cancel(); errorMessage = nil
@@ -1709,8 +1713,8 @@ final class DictaDuoController: ObservableObject {
             } catch AudioRecordingError.cancelled {
             } catch {
                 guard sessionID == current, !Task.isCancelled else { return }
-                if error is URLError { serverHealth = nil; serverStatusMessage = Self.connectionMessage(error) }
-                failSession(Self.connectionMessage(error), cancelServer: true)
+                if error is URLError { serverHealth = nil; serverStatusMessage = Self.offlineStatus }
+                failSession(Self.failureMessage(error), cancelServer: true)
                 refreshServer()
             }
         }
@@ -1785,7 +1789,7 @@ final class DictaDuoController: ObservableObject {
             } onFailure: { [weak self] error in
                 // After release the pending take's stop reports its own failure.
                 guard let self, sessionID == current, isCapturing else { return }
-                failSession(Self.connectionMessage(error), cancelServer: remoteCapture?.shouldCancelServer ?? true)
+                failSession(Self.failureMessage(error), cancelServer: remoteCapture?.shouldCancelServer ?? true)
             }
         } else {
             guard permissions.microphone else {
@@ -2083,10 +2087,10 @@ final class DictaDuoController: ObservableObject {
                     spool.checkpoints.contains { $0.kind == .inference && $0.frameCount > 0 }
                 } ?? false
                 recoverSaved = savedLocally
-                let failure = (savedLocally ? "Recording saved locally. " : "") + Self.connectionMessage(error)
+                let failure = (savedLocally ? "Recording saved locally. " : "") + Self.failureMessage(error)
                 if sessionID == current {
                     liveTranscript = ""
-                    if error is URLError { serverHealth = nil; serverStatusMessage = Self.connectionMessage(error) }
+                    if error is URLError { serverHealth = nil; serverStatusMessage = Self.offlineStatus }
                     showError(failure)
                 } else {
                     let message = "Earlier dictation failed: \(failure)"
@@ -2495,9 +2499,10 @@ final class DictaDuoController: ObservableObject {
         continuationAnchors = Array(continuationAnchors.suffix(8))
     }
 
-    private func showError(_ message: String) {
+    /// A nil message means the server refused the take; the HUD shows its live status instead.
+    private func showError(_ message: String?) {
         recordingFeedback.reset()
-        activity = .failed; errorMessage = message; statusMessage = message
+        activity = .failed; errorMessage = message; statusMessage = message ?? serverStatusMessage
         onHUDVisibility?(true)
         dismissHUDAfter(seconds: 4)
     }

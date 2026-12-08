@@ -77,6 +77,19 @@ final class DictationQueueTests: XCTestCase {
     }
 
     @MainActor
+    func testRefusedStartLeavesTheServerStatusToItsIndicator() async throws {
+        let fixture = try QueueControllerFixture()
+        defer { fixture.close() }
+        // No health check has finished, so the server is not ready yet.
+        fixture.controller.toggleTestRecording()
+        XCTAssertEqual(fixture.controller.activity, .failed)
+        XCTAssertNil(fixture.controller.errorMessage)
+        try await waitUntil { fixture.controller.isServerReady }
+        XCTAssertEqual(fixture.controller.serverStatusMessage, "Server online")
+        XCTAssertNil(fixture.controller.errorMessage)
+    }
+
+    @MainActor
     func testAncillaryRefreshFailureAfterOlderReceiptDoesNotCancelNewCapture() async throws {
         for path in ["preferences", "generations"] {
             let fixture = try QueueControllerFixture()

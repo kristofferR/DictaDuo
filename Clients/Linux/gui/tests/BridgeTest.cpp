@@ -201,7 +201,7 @@ private slots:
     }
     auto *key = window->findChild<QQuickItem *>("shortcutKeycap");
     QVERIFY(key && key->isVisible());
-    auto *offlineDot = window->findChild<QQuickItem *>("dictationConnectionDot");
+    auto *offlineDot = window->findChild<QQuickItem *>("sidebarConnectionDot");
     QVERIFY(offlineDot);
     QCOMPARE(offlineDot->property("color").value<QColor>(), QColor("#fb923c"));
     QVERIFY(key->width() > 0 && key->height() > 0);
@@ -219,7 +219,7 @@ private slots:
     QCOMPARE(warnings.count(), 0);
     qunsetenv("DICTADUO_CLIENT_CONFIG");
   }
-  void connectionStatusDotsCoverEachPage() {
+  void sidebarStatusChecksTheServerAgain() {
     Bridge bridge(true);
     QQmlApplicationEngine engine;
     engine.rootContext()->setContextProperty("bridge", &bridge);
@@ -230,22 +230,14 @@ private slots:
     auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     QVERIFY(window);
     QTRY_VERIFY(window->property("serverReady").toBool());
-    auto *sidebar = window->findChild<QQuickItem *>("sidebarConnectionDot");
-    QVERIFY(sidebar);
-    const int pages[] = {0, 1, 3, 4};
-    const char *names[] = {"dictationConnectionDot", "historyConnectionDot",
-                           "preferencesConnectionDot", "computerConnectionDot"};
-    for (int index = 0; index < 4; ++index) {
-      window->setProperty("page", pages[index]);
-      QTRY_VERIFY(window->findChild<QQuickItem *>(names[index]));
-      auto *dot = window->findChild<QQuickItem *>(names[index]);
-      window->setProperty("serverReady", true);
-      QCOMPARE(dot->property("color").value<QColor>(), QColor("#4ade80"));
-      QCOMPARE(sidebar->property("color").value<QColor>(), QColor("#4ade80"));
-      window->setProperty("serverReady", false);
-      QCOMPARE(dot->property("color").value<QColor>(), QColor("#fb923c"));
-      QCOMPARE(sidebar->property("color").value<QColor>(), QColor("#fb923c"));
-    }
+    auto *dot = window->findChild<QQuickItem *>("sidebarConnectionDot");
+    auto *status = window->findChild<QQuickItem *>("sidebarConnectionStatus");
+    QVERIFY(dot && status);
+    QCOMPARE(dot->property("color").value<QColor>(), QColor("#4ade80"));
+    window->setProperty("serverReady", false);
+    QCOMPARE(dot->property("color").value<QColor>(), QColor("#fb923c"));
+    QVERIFY(QMetaObject::invokeMethod(status, "clicked"));
+    QTRY_VERIFY(window->property("serverReady").toBool());
   }
   void djiSettingsChooseTargetAndRetainSaveErrors() {
     QTemporaryDir directory;

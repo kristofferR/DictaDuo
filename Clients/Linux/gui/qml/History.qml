@@ -487,25 +487,6 @@ ColumnLayout {
 
     }
 
-    RowLayout {
-        Layout.fillWidth: true
-        spacing: 9
-        StatusDot {
-            objectName: "historyConnectionDot"
-            ready: root.ui.serverReady
-        }
-        SLabel {
-            ui: root.ui
-            text: root.ui.connection
-            Layout.fillWidth: true
-        }
-        SLabel {
-            ui: root.ui
-            text: root.ui.snapshot.server || ""
-            color: root.ui.c.muted
-        }
-    }
-
     SLabel {
         ui: root.ui
         objectName: "historyMessage"

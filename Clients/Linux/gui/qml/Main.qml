@@ -408,19 +408,37 @@ ApplicationWindow {
                 Item {
                     Layout.fillHeight: true
                 }
-                RowLayout {
+                // The window's one server status, beside every page. Clicking checks again.
+                Button {
+                    objectName: "sidebarConnectionStatus"
                     Layout.fillWidth: true
-                    spacing: 9
-                    StatusDot {
-                        objectName: "sidebarConnectionDot"
-                        ready: app.serverReady
+                    padding: 6
+                    Accessible.name: connectionLabel.text
+                    Accessible.description: "Checks the server connection"
+                    ToolTip.visible: hovered && !!app.snapshot.server
+                    ToolTip.delay: 600
+                    ToolTip.text: (app.snapshot.server || "") + " · Click to check the connection"
+                    onClicked: app.refresh()
+                    contentItem: RowLayout {
+                        spacing: 9
+                        StatusDot {
+                            objectName: "sidebarConnectionDot"
+                            ready: app.serverReady
+                        }
+                        SLabel {
+                            id: connectionLabel
+                            ui: app
+                            text: bridge.preview ? "Preview · sample data" : app.connection
+                            font.pixelSize: 12
+                            color: app.c.ink
+                            Layout.fillWidth: true
+                        }
                     }
-                    SLabel {
-                        ui: app
-                        text: bridge.preview ? "Preview · sample data" : app.connection
-                        font.pixelSize: 12
-                        color: app.c.ink
-                        Layout.fillWidth: true
+                    background: Rectangle {
+                        radius: 9
+                        color: "transparent"
+                        border.width: parent.activeFocus ? 2 : 0
+                        border.color: app.c.accent
                     }
                 }
             }

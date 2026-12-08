@@ -208,37 +208,16 @@ ColumnLayout {
         }
     }
 
-    SLabel {
-        ui: root.ui
-        text: "DictaDuo · Server preferences"
-        font.pixelSize: 18
-        font.weight: Font.DemiBold
-    }
-
     RowLayout {
         Layout.fillWidth: true
         spacing: 9
-        StatusDot {
-            objectName: "preferencesConnectionDot"
-            ready: root.ui.serverReady
-        }
         SLabel {
             ui: root.ui
-            text: root.ui.connection
+            text: "DictaDuo · Server preferences"
+            font.pixelSize: 18
+            font.weight: Font.DemiBold
             Layout.fillWidth: true
         }
-        SLabel {
-            ui: root.ui
-            objectName: "preferencesServerAddress"
-            text: root.ui.snapshot.server || ""
-            visible: text.length > 0
-            color: root.ui.c.muted
-            font.pixelSize: 13
-            wrapMode: Text.NoWrap
-            elide: Text.ElideMiddle
-            Layout.preferredWidth: Math.min(220, root.width * 0.35)
-        }
-        Item { Layout.fillWidth: true }
         SButton {
             ui: root.ui
             objectName: "reloadProcessingSettings"

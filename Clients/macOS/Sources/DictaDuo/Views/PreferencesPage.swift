@@ -29,7 +29,7 @@ private struct DevicePreferencesForm: View {
                 TextField("Device name", text: $deviceName)
                     .accessibilityIdentifier("preferences.device-name")
                 HStack {
-                    ServerConnectionStatus(controller: controller)
+                    Spacer()
                     Button("Connect") {
                         controller.errorMessage = nil
                         controller.saveConnection(endpoint: endpoint, token: token, deviceName: deviceName)
@@ -195,7 +195,7 @@ struct ServerPreferencesPage: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                ServerConnectionStatus(controller: controller)
+                Spacer()
                 Button("Discard changes") { loadLatest() }
                     .opacity(dirty ? 1 : 0)
                     .disabled(!dirty)

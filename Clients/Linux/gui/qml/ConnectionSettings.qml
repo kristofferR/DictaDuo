@@ -126,24 +126,7 @@ Group {
             Layout.fillWidth: true
             Layout.margins: 14
             spacing: 9
-            StatusDot {
-                objectName: "computerConnectionDot"
-                ready: root.ui.serverReady
-            }
-            SLabel {
-                ui: root.ui
-                text: root.ui.connection
-                Layout.fillWidth: true
-            }
-            SLabel {
-                ui: root.ui
-                objectName: "connectionStatusAddress"
-                text: root.ui.snapshot.server || ""
-                color: root.ui.c.muted
-                wrapMode: Text.NoWrap
-                elide: Text.ElideMiddle
-                Layout.preferredWidth: Math.min(260, root.width * 0.35)
-            }
+            Item { Layout.fillWidth: true }
             SButton {
                 ui: root.ui
                 text: "Edit connection"

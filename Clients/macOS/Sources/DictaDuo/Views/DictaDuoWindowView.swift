@@ -60,7 +60,7 @@ struct DictaDuoWindowView: View {
                 .listStyle(.sidebar)
                 .scrollContentBackground(.hidden)
 
-                ServerConnectionStatus(controller: controller, compact: true)
+                ServerConnectionStatus(controller: controller)
                     .padding(18)
             }
             .background { DictaDuoSidebarSurface() }
@@ -103,32 +103,29 @@ struct DevBadge: View {
     }
 }
 
+/// The window's one server status, in the sidebar beside every page. Clicking checks again.
 struct ServerConnectionStatus: View {
     @ObservedObject var controller: DictaDuoController
-    var compact = false
 
     var body: some View {
-        HStack(spacing: 8) {
-            StatusDot(color: controller.isServerReady ? DictaDuoPalette.success : DictaDuoPalette.warning)
-            Text(controller.serverStatusMessage)
-                .font(compact ? .caption : .callout)
-                .foregroundStyle(DictaDuoPalette.ink)
-                .lineLimit(compact ? 2 : 1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if !compact {
-                Text(controller.preferences.endpoint)
+        Button { controller.refreshServer() } label: {
+            HStack(spacing: 8) {
+                StatusDot(color: controller.isServerReady ? DictaDuoPalette.success : DictaDuoPalette.warning)
+                Text(controller.serverStatusMessage)
                     .font(.caption)
-                    .foregroundStyle(DictaDuoPalette.muted)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .frame(maxWidth: 180, alignment: .trailing)
+                    .foregroundStyle(DictaDuoPalette.ink)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                if controller.isCheckingServer {
+                    ProgressView().controlSize(.mini).frame(width: 18)
+                }
             }
-            if controller.isCheckingServer {
-                ProgressView().controlSize(.mini).frame(width: 18)
-            }
+            .frame(minHeight: 30)
+            .contentShape(Rectangle())
         }
-        .frame(minHeight: compact ? 30 : 22)
-        .help(controller.serverStatusMessage)
+        .buttonStyle(.plain)
+        .help("\(controller.preferences.endpoint) · Click to check the connection")
+        .accessibilityHint("Checks the server connection")
         .accessibilityIdentifier("server.status")
     }
 }
@@ -149,14 +146,6 @@ struct DictationPage: View {
                     Spacer()
                 }
                 .padding(.top, 8)
-
-                HStack {
-                    ServerConnectionStatus(controller: controller)
-                    Button("Check connection") { controller.refreshServer() }
-                        .disabled(controller.isCheckingServer)
-                        .accessibilityIdentifier("dictation.refresh-server")
-                }
-                .frame(height: 32)
 
                 if !controller.allPermissionsGranted || (controller.mayUseLocalMicrophone && !controller.permissions.microphone) {
                     VStack(spacing: 10) {

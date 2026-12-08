@@ -49,10 +49,7 @@ struct HistoryPage: View {
                     .help("Refresh shared history")
                     .accessibilityLabel("Refresh shared history")
             }
-            VStack(spacing: 4) {
-                ServerConnectionStatus(controller: controller)
-                DictaDuoActionMessage(message: controller.errorMessage)
-            }
+            DictaDuoActionMessage(message: controller.errorMessage)
 
             HSplitView {
                 historyList.frame(minWidth: 220, idealWidth: 255, maxWidth: 320)
