@@ -74,26 +74,30 @@ const codes: Record<Key, number[]> = { Menu: [135, 147], F8: [74], F9: [75], F10
 const actions = ["start dictation", "stop dictation", "cancel dictation", "copy last result"];
 const begin = "-- BEGIN DictaDuo shortcuts\n",
   end = "-- END DictaDuo shortcuts\n";
-const documentedMenuBlock = `-- Kris selected Menu for DictaDuo, replacing its Voxtype toggle binding.
+// Hyprland drops a release bind once another key or click happens during the
+// hold, unless it is transparent; a dropped release would record indefinitely.
+const stopOptions = "{ release = true, ignore_mods = true, transparent = true }";
+// Bindings written before that flag are still recognized, so saving migrates them.
+const legacyStopOptions = "{ release = true, ignore_mods = true }";
+const bindLines = (key: Key, start: "bind" | "rebind", stop: string) =>
+  `o.${start}("${key}", "DictaDuo: start dictation", hl.dsp.event("dictaduo:start"))\no.bind("${key}", "DictaDuo: stop dictation", hl.dsp.event("dictaduo:stop"), ${stop})\no.bind("SUPER + ${key}", "DictaDuo: cancel dictation", hl.dsp.event("dictaduo:cancel"))\no.bind("SUPER + SHIFT + ${key}", "DictaDuo: copy last result", hl.dsp.event("dictaduo:copy"))\n`;
+const documentedMenuBlock = (stop: string) =>
+  `-- Kris selected Menu for DictaDuo, replacing its Voxtype toggle binding.
 -- Remove the existing Menu binding once, then add both press and release actions.
 hl.unbind("Menu")
 -- Compositor events preserve press/release ordering without racing CLI processes.
-o.bind("Menu", "DictaDuo: start dictation", hl.dsp.event("dictaduo:start"))
-o.bind("Menu", "DictaDuo: stop dictation", hl.dsp.event("dictaduo:stop"), { release = true, ignore_mods = true })
-o.bind("SUPER + Menu", "DictaDuo: cancel dictation", hl.dsp.event("dictaduo:cancel"))
-o.bind("SUPER + SHIFT + Menu", "DictaDuo: copy last result", hl.dsp.event("dictaduo:copy"))
-`;
+` + bindLines("Menu", "bind", stop);
 const revision = (text: string) => createHash("sha256").update(text).digest("hex");
-export function shortcutBlock(key: Key) {
-  return `o.rebind("${key}", "DictaDuo: start dictation", hl.dsp.event("dictaduo:start"))\no.bind("${key}", "DictaDuo: stop dictation", hl.dsp.event("dictaduo:stop"), { release = true, ignore_mods = true })\no.bind("SUPER + ${key}", "DictaDuo: cancel dictation", hl.dsp.event("dictaduo:cancel"))\no.bind("SUPER + SHIFT + ${key}", "DictaDuo: copy last result", hl.dsp.event("dictaduo:copy"))\n`;
+export function shortcutBlock(key: Key, stop = stopOptions) {
+  return bindLines(key, "rebind", stop);
 }
 function section(text: string) {
   for (const key of keys) {
-    for (const block of [
-      begin + shortcutBlock(key) + end,
-      `-- DictaDuo dictation: hold ${key}; release to transcribe.\n` + shortcutBlock(key),
-      ...(key === "Menu" ? [documentedMenuBlock] : []),
-    ]) {
+    for (const block of [stopOptions, legacyStopOptions].flatMap((stop) => [
+      begin + shortcutBlock(key, stop) + end,
+      `-- DictaDuo dictation: hold ${key}; release to transcribe.\n` + shortcutBlock(key, stop),
+      ...(key === "Menu" ? [documentedMenuBlock(stop)] : []),
+    ])) {
       const at = text.indexOf(block);
       if (
         at >= 0 &&
@@ -121,7 +125,8 @@ function own(binding: Record<string, unknown>, key: Key) {
     binding.modmask === [0, 0, 64, 65][index] &&
     binding.release === (index === 1) &&
     binding.submap === "" &&
-    binding.dispatcher === "__lua"
+    // Hyprland 0.57 names the event dispatcher; earlier Lua builds reported "__lua".
+    (binding.dispatcher === "HL.Dispatcher(event)" || binding.dispatcher === "__lua")
   );
 }
 function verify(bindings: Record<string, unknown>[], key: Key) {

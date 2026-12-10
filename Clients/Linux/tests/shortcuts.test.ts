@@ -50,7 +50,7 @@ test("an expired check cannot turn a held or repeated press into dictation", () 
     clock.mockRestore();
   }
 });
-function bindings(key: string, brand = "DictaDuo") {
+function bindings(key: string, brand = "DictaDuo", dispatcher = "HL.Dispatcher(event)") {
   return ["start dictation", "stop dictation", "cancel dictation", "copy last result"].map(
     (action, index) => ({
       key,
@@ -58,7 +58,7 @@ function bindings(key: string, brand = "DictaDuo") {
       modmask: [0, 0, 64, 65][index],
       release: index === 1,
       submap: "",
-      dispatcher: "__lua",
+      dispatcher,
       description: `${brand}: ${action}`,
     }),
   );
@@ -141,6 +141,34 @@ test("shortcut settings recognize and migrate the documented Menu bindings", asy
     const saved = await readFile(file, "utf8");
     expect(saved).toContain("-- BEGIN DictaDuo shortcuts");
     expect(saved).toContain('o.rebind("F8"');
+    expect(saved).toContain("ignore_mods = true, transparent = true }");
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("shortcut settings migrate a stop binding Hyprland can shadow", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "dictaduo-shortcuts-legacy-"));
+  const file = join(dir, "bindings.lua");
+  const legacy = shortcutBlock("Menu", "{ release = true, ignore_mods = true }");
+  let active = bindings("Menu", "DictaDuo", "__lua");
+  const run = async (args: string[]) => {
+    if (args.includes("binds")) return JSON.stringify(active);
+    if (args.includes("configerrors")) return "";
+    if (args.includes("reload")) {
+      active = bindings("F8", "DictaDuo", "__lua");
+      return "ok";
+    }
+    throw new Error("Unexpected command");
+  };
+  const settings = new ShortcutSettings(run, () => false, file);
+  try {
+    await writeFile(file, "-- DictaDuo dictation: hold Menu; release to transcribe.\n" + legacy);
+    const state = await settings.refresh();
+    expect(state).toMatchObject({ supported: true, key: "Menu" });
+    await settings.save("F8", state.revision);
+    expect(await readFile(file, "utf8")).toContain(shortcutBlock("F8"));
+    expect(shortcutBlock("F8")).toContain("transparent = true");
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
