@@ -35,6 +35,15 @@ export function sonioxHints(terms: string[]): ModelHintUsage {
   return { includedTerms, omittedTerms };
 }
 
+// Soniox stops accepting `api_key` in the start request on 2027-01-15; the key travels with the handshake.
+// The DOM lib shadows Bun's constructor overload, which also accepts handshake headers.
+const BunWebSocket = WebSocket as unknown as new (
+  url: string,
+  options: Bun.WebSocketOptions,
+) => WebSocket;
+const connectSoniox = (config: SonioxConfiguration) =>
+  new BunWebSocket(config.endpoint, { headers: { Authorization: `Bearer ${config.apiKey}` } });
+
 /** One take, one socket. Failed streams are never resumed with ambiguous audio offsets. */
 export const startSonioxStream: StartSpeechStream = (
   config,
@@ -45,7 +54,7 @@ export const startSonioxStream: StartSpeechStream = (
   failed,
 ) => {
   const hints = sonioxHints(terms);
-  const socket = new WebSocket(config.endpoint);
+  const socket = connectSoniox(config);
   let state: "connecting" | "streaming" | "finishing" | "closed" = "connecting";
   let pending: Buffer[] = [];
   let pendingBytes = 0;
@@ -91,7 +100,6 @@ export const startSonioxStream: StartSpeechStream = (
     try {
       socket.send(
         JSON.stringify({
-          api_key: config.apiKey,
           model: config.model,
           audio_format: "pcm_f32le",
           sample_rate: 16000,
@@ -257,7 +265,7 @@ export const startSonioxLiveStream: StartLiveSpeechStream = (
   handlers,
 ) => {
   const hints = sonioxHints(terms);
-  const socket = new WebSocket(config.endpoint);
+  const socket = connectSoniox(config);
   let state: "connecting" | "streaming" | "closed" = "connecting";
   let pending: (string | Buffer)[] = [];
   let pendingBytes = 0;
@@ -299,7 +307,6 @@ export const startSonioxLiveStream: StartLiveSpeechStream = (
     try {
       socket.send(
         JSON.stringify({
-          api_key: config.apiKey,
           model: config.model,
           audio_format: "pcm_f32le",
           sample_rate: 16000,

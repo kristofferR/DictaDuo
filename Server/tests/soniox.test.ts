@@ -6,11 +6,15 @@ const cleanups: (() => void)[] = [];
 afterEach(() => {
   for (const close of cleanups.splice(0)) close();
 });
-function fixture(message: (socket: ServerWebSocket<undefined>, data: string | Buffer) => void) {
+function fixture(
+  message: (socket: ServerWebSocket<undefined>, data: string | Buffer) => void,
+  upgraded?: (request: Request) => void,
+) {
   const server = Bun.serve<undefined>({
     port: 0,
     hostname: "127.0.0.1",
     fetch(request, server) {
+      upgraded?.(request);
       if (server.upgrade(request)) return;
       return new Response(null, { status: 400 });
     },
@@ -28,37 +32,43 @@ test("streams PCM before release; replaces interim tails, filters markers and dr
   let configuration: Record<string, unknown> = {};
   const audioArrived = Promise.withResolvers<void>();
   const previewArrived = Promise.withResolvers<void>();
-  const config = fixture((socket, data) => {
-    if (typeof data === "string" && data) {
-      configuration = JSON.parse(data);
-      return;
-    }
-    if (typeof data !== "string") {
-      received.push(data);
-      socket.send(
-        JSON.stringify({
-          tokens: [
-            { text: "Hello", is_final: true, language: "en" },
-            { text: " wrong", is_final: false },
-          ],
-        }),
-      );
-      socket.send(JSON.stringify({ tokens: [{ text: " world", is_final: false }] }));
-      audioArrived.resolve();
-    } else {
-      socket.send(
-        JSON.stringify({
-          tokens: [
-            { text: " world.", is_final: true },
-            { text: "<end>", is_final: true },
-            { text: "<fin>", is_final: true },
-          ],
-        }),
-      );
-      socket.send(JSON.stringify({ tokens: [], finished: true }));
-      socket.close();
-    }
-  });
+  let authorization = "";
+  const config = fixture(
+    (socket, data) => {
+      if (typeof data === "string" && data) {
+        configuration = JSON.parse(data);
+        return;
+      }
+      if (typeof data !== "string") {
+        received.push(data);
+        socket.send(
+          JSON.stringify({
+            tokens: [
+              { text: "Hello", is_final: true, language: "en" },
+              { text: " wrong", is_final: false },
+            ],
+          }),
+        );
+        socket.send(JSON.stringify({ tokens: [{ text: " world", is_final: false }] }));
+        audioArrived.resolve();
+      } else {
+        socket.send(
+          JSON.stringify({
+            tokens: [
+              { text: " world.", is_final: true },
+              { text: "<end>", is_final: true },
+              { text: "<fin>", is_final: true },
+            ],
+          }),
+        );
+        socket.send(JSON.stringify({ tokens: [], finished: true }));
+        socket.close();
+      }
+    },
+    (request) => {
+      authorization = request.headers.get("authorization") ?? "";
+    },
+  );
   const stream = startSonioxStream(
     config,
     "auto",
@@ -85,6 +95,8 @@ test("streams PCM before release; replaces interim tails, filters markers and dr
     context: { terms: ["DictaDuo"] },
   });
   expect(configuration.language_hints).toBeUndefined();
+  expect(authorization).toBe("Bearer test-secret");
+  expect(configuration.api_key).toBeUndefined();
   const result = await stream.finish();
   expect(result.text).toBe("Hello world.");
   expect(result.audioSeconds).toBe(0.05);
